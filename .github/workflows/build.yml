@@ -42,17 +42,17 @@ jobs:
           Expand-Archive zig.zip -DestinationPath zig-dist
           Get-ChildItem zig-dist
 
-      - name: 编译准星工具.exe
+      - name: 编译zhunxing.exe
         shell: pwsh
         run: |
           $zig = (Get-ChildItem zig-dist -Recurse -Filter zig.exe | Select-Object -First 1).FullName
           New-Item -ItemType Directory -Force dist | Out-Null
           & $zig rc src/app.rc dist/app.res
           & $zig cc -target x86_64-windows-gnu -std=c17 -O2 -Wall -Wextra `
-            -o "dist/准星工具.exe" src/main.c dist/app.res `
+            -o "dist/zhunxing.exe" src/main.c dist/app.res `
             -lgdiplus -luser32 -lgdi32 -lshell32 -ladvapi32 `
             "-Wl,--subsystem,windows" -s
-          Get-Item "dist/准星工具.exe" | Select-Object Name, Length
+          Get-Item "dist/zhunxing.exe" | Select-Object Name, Length
 
       - name: 打包与校验值
         shell: pwsh
@@ -60,11 +60,11 @@ jobs:
           $tag = "${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
           if (-not $tag) { $tag = "dev" }
           Copy-Item README.md dist/
-          Compress-Archive -Path "dist/准星工具.exe", "dist/README.md" `
-            -DestinationPath "dist/准星工具-$tag.zip" -Force
+          Compress-Archive -Path "dist/zhunxing.exe", "dist/README.md" `
+            -DestinationPath "dist/zhunxing-$tag.zip" -Force
           Remove-Item dist/README.md
           $lines = @()
-          foreach ($f in @("准星工具.exe", "准星工具-$tag.zip")) {
+          foreach ($f in @("zhunxing.exe", "zhunxing-$tag.zip")) {
             $h = (Get-FileHash "dist/$f" -Algorithm SHA256).Hash.ToLower()
             $lines += "$h  $f"
           }
@@ -76,8 +76,8 @@ jobs:
         with:
           name: zhunxing-crosshair
           path: |
-            dist/准星工具.exe
-            dist/准星工具-*.zip
+            dist/zhunxing.exe
+            dist/zhunxing-*.zip
             dist/SHA256SUMS.txt
 
       - name: 发布到 GitHub Releases
@@ -87,7 +87,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.ref_type == 'tag' && github.ref_name || inputs.tag }}"
-          $files = @("dist/准星工具.exe", "dist/准星工具-$tag.zip", "dist/SHA256SUMS.txt")
+          $files = @("dist/zhunxing.exe", "dist/zhunxing-$tag.zip", "dist/SHA256SUMS.txt")
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @files --clobber
