@@ -1,0 +1,7 @@
+dist/
+*.exe
+*.res
+*.ini
+__pycache__/
+src/icon.ico
+src/icon.png

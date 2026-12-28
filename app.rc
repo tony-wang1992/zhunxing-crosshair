@@ -1,0 +1,23 @@
+1 ICON "icon.ico"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "080404B0"
+        BEGIN
+            VALUE "CompanyName", "准星工具"
+            VALUE "FileDescription", "准星工具 - 十字准星叠加"
+            VALUE "FileVersion", "1.0.0"
+            VALUE "InternalName", "zhunxing"
+            VALUE "OriginalFilename", "准星工具.exe"
+            VALUE "ProductName", "准星工具"
+            VALUE "ProductVersion", "1.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0804, 1200
+    END
+END
