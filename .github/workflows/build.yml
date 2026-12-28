@@ -51,7 +51,7 @@ jobs:
           & $zig cc -target x86_64-windows-gnu -std=c17 -O2 -Wall -Wextra `
             -o "dist/准星工具.exe" src/main.c dist/app.res `
             -lgdiplus -luser32 -lgdi32 -lshell32 -ladvapi32 `
-            -Wl,--subsystem,windows -s
+            "-Wl,--subsystem,windows" -s
           Get-Item "dist/准星工具.exe" | Select-Object Name, Length
 
       - name: 打包与校验值
