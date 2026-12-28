@@ -68,11 +68,11 @@
 
 | 文件 | 说明 |
 |---|---|
-| `准星工具.exe` | 程序本体，128 KB，免安装，双击运行 |
-| `准星工具-v1.0.0.zip` | 程序 + 使用说明的打包版 |
+| `zhunxing.exe` | 程序本体，128 KB，免安装，双击运行 |
+| `zhunxing-v1.0.0.zip` | 程序 + 使用说明的打包版 |
 | `SHA256SUMS.txt` | 校验值，核对下载文件是否完整 |
 
-系统要求：**Windows 10 / 11（64 位）**，无需安装任何运行时。
+系统要求：**Windows 10 / 11（64 位）**，无需安装任何运行时。文件名用英文是为了避开 GitHub 对中文附件名的处理，下载后改名为「准星工具.exe」不影响使用。
 
 ### 首次运行提示
 
@@ -84,7 +84,7 @@
 
 ## 使用方法
 
-1. 双击 `准星工具.exe`，首次运行自动打开设置窗口，准星出现在屏幕正中。
+1. 双击 `zhunxing.exe`，首次运行自动打开设置窗口，准星出现在屏幕正中。
 2. 游戏内把显示模式设为 **窗口** 或 **无边框全屏**（独占全屏下叠加窗口会被游戏盖住，这是所有同类工具的共同原理限制）。
 3. 在设置里选样式、调大小和颜色，改动实时生效。
 4. 关闭设置窗口后程序留在系统托盘，右键托盘图标可打开设置、隐藏准星、回到中心或退出。
@@ -133,7 +133,7 @@ python tools/make_assets.py
 # 2b. 或直接用 zig
 zig rc src/app.rc dist/app.res
 zig cc -target x86_64-windows-gnu -std=c17 -O2 \
-  -o dist/准星工具.exe src/main.c dist/app.res \
+  -o dist/zhunxing.exe src/main.c dist/app.res \
   -lgdiplus -luser32 -lgdi32 -lshell32 -ladvapi32 \
   -Wl,--subsystem,windows -s
 ```
