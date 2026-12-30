@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>准星工具 v1.1.0 — 极简 Windows 十字准星与实时帧率工具</title>
+<meta name="description" content="纯 C17 原生 Windows 十字准星叠加与 ETW 实时帧率工具。单文件约 158 KB、免安装、无联网、无遥测、零注入。">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --bg-elev: rgba(255,255,255,0.82);
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --sub: #6e6e73;
+    --sep: #e5e5ea;
+    --accent: #0071e3;
+    --accent-hover: #0077ed;
+    --accent-soft: rgba(0,113,227,0.10);
+    --green: #30d158;
+    --amber: #ff9f0a;
+    --red: #ff453a;
+    --seg: #e9e9ee;
+    --shadow: 0 10px 30px rgba(0,0,0,0.06);
+    --shadow-lg: 0 24px 60px rgba(0,0,0,0.12);
+    --radius: 20px;
+  }
+  [data-theme="dark"] {
+    --bg: #0f0f11;
+    --bg-elev: rgba(28,28,30,0.82);
+    --card: #1c1c1e;
+    --text: #f5f5f7;
+    --sub: #98989d;
+    --sep: #2f2f32;
+    --accent: #0a84ff;
+    --accent-hover: #2997ff;
+    --accent-soft: rgba(10,132,255,0.16);
+    --seg: #2c2c2e;
+    --shadow: 0 10px 30px rgba(0,0,0,0.35);
+    --shadow-lg: 0 24px 60px rgba(0,0,0,0.55);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+  /* Navbar */
+  .nav {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--bg-elev);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 1px solid var(--sep);
+  }
+  .nav-inner {
+    height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 600; font-size: 16px; }
+  .brand:hover { text-decoration: none; }
+  .brand img { width: 28px; height: 28px; border-radius: 7px; }
+  .ver-badge {
+    font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .nav-links { display: flex; align-items: center; gap: 22px; font-size: 13.5px; }
+  .nav-links a { color: var(--sub); font-weight: 500; }
+  .nav-links a:hover { color: var(--text); text-decoration: none; }
+  .theme-btn {
+    border: 1px solid var(--sep); background: var(--card); color: var(--text);
+    padding: 6px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
+    font-family: inherit;
+  }
+  .theme-btn:hover { border-color: var(--accent); }
+
+  /* Hero */
+  .hero { padding: 64px 0 48px; text-align: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+    background: var(--accent-soft); color: var(--accent); margin-bottom: 20px;
+  }
+  .eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  h1 {
+    font-size: clamp(32px, 5vw, 54px); line-height: 1.12; letter-spacing: -0.025em;
+    font-weight: 700; margin-bottom: 16px;
+  }
+  .hero-sub {
+    max-width: 680px; margin: 0 auto 28px; color: var(--sub);
+    font-size: clamp(15px, 2vw, 18px);
+  }
+  .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 14px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 13px 26px; border-radius: 999px; font-size: 15px; font-weight: 600;
+    border: none; cursor: pointer; transition: transform .15s, background .15s, box-shadow .15s;
+    font-family: inherit;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn-primary {
+    background: var(--accent); color: #fff; box-shadow: 0 8px 20px rgba(0,113,227,0.28);
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary {
+    background: var(--card); color: var(--text); border: 1px solid var(--sep);
+  }
+  .hero-meta { font-size: 12.5px; color: var(--sub); margin-bottom: 38px; }
+  .hero-shot {
+    max-width: 960px; margin: 0 auto; border-radius: 22px; overflow: hidden;
+    border: 1px solid var(--sep); box-shadow: var(--shadow-lg); background: #0c1016;
+  }
+  .hero-shot img { display: block; width: 100%; height: auto; }
+
+  /* Sections */
+  section { padding: 56px 0; }
+  .sec-head { text-align: center; max-width: 680px; margin: 0 auto 36px; }
+  .sec-head h2 { font-size: clamp(24px, 3.2vw, 34px); letter-spacing: -0.02em; margin-bottom: 10px; }
+  .sec-head p { color: var(--sub); font-size: 15px; }
+
+  /* Simulator */
+  .sim-shell {
+    background: var(--card); border: 1px solid var(--sep); border-radius: 24px;
+    padding: 20px; box-shadow: var(--shadow);
+    display: grid; grid-template-columns: 1.45fr 1fr; gap: 20px; align-items: stretch;
+  }
+  .sim-stage {
+    position: relative; border-radius: 16px; overflow: hidden; min-height: 410px;
+    background: #101622; user-select: none; cursor: crosshair;
+    border: 1px solid rgba(255,255,255,0.08);
+  }
+  .sim-stage.scene-night {
+    background: radial-gradient(circle at 50% 48%, #263a52 0%, #101622 65%, #070a0f 100%);
+  }
+  .sim-stage.scene-snow {
+    background: linear-gradient(180deg, #b8cde0 0%, #d8e4ef 48%, #eef3f7 52%, #cedae6 100%);
+  }
+  .sim-stage.scene-dusk {
+    background: linear-gradient(180deg, #2b1d38 0%, #7d3e53 45%, #c77b52 55%, #231f28 100%);
+  }
+  .sim-stage.scene-bright {
+    background: linear-gradient(135deg, #f3f5f8 0%, #d7dde6 50%, #e7ecf2 100%);
+  }
+  .sim-stage canvas#sceneBg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .sim-crosshair {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    pointer-events: none; transition: opacity .08s;
+  }
+  .sim-hud {
+    position: absolute; right: 16px; top: 16px;
+    background: rgba(16,16,18,0.84); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 12px; padding: 7px 12px; color: #fff;
+    min-width: 150px; cursor: grab; touch-action: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  }
+  .sim-hud:active { cursor: grabbing; border-color: #0a84ff; }
+  .sim-hud-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
+  .sim-hud-left { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .sim-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .sim-hud-detail { font-size: 11px; color: rgba(255,255,255,0.78); white-space: nowrap; }
+  #sparkCanvas { display: block; width: 100%; height: 24px; margin-top: 5px; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 3px; }
+  .sim-hint {
+    position: absolute; left: 14px; bottom: 12px; font-size: 11.5px;
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(16,16,18,0.58); color: rgba(255,255,255,0.88);
+    backdrop-filter: blur(8px);
+  }
+  .sim-panel { display: flex; flex-direction: column; gap: 12px; font-size: 13px; }
+  .sim-group { background: var(--bg); border-radius: 14px; padding: 12px 14px; }
+  .sim-label { font-size: 12px; font-weight: 600; color: var(--sub); margin-bottom: 8px; display: flex; justify-content: space-between; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .pill {
+    border: 1px solid transparent; background: var(--card); color: var(--text);
+    padding: 6px 4px; border-radius: 8px; font-size: 12px; cursor: pointer;
+    font-family: inherit; text-align: center; transition: all .12s;
+  }
+  .pill.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 600; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw {
+    width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--sep);
+    cursor: pointer; transition: transform .12s;
+  }
+  .sw.active { outline: 2px solid var(--accent); outline-offset: 2px; transform: scale(1.06); }
+  .sl-row { display: grid; grid-template-columns: 52px 1fr 40px; align-items: center; gap: 8px; margin: 5px 0; }
+  .sl-row input[type=range] { width: 100%; accent-color: var(--accent); }
+  .sl-val { text-align: right; color: var(--sub); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .chk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+  .chk input { accent-color: var(--accent); }
+
+  /* Real UI Previews */
+  .preview-tabs {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 24px;
+  }
+  .ptab {
+    background: var(--seg); color: var(--sub); border: none; border-radius: 999px;
+    padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit;
+  }
+  .ptab.active { background: var(--card); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+  .preview-stage {
+    background: var(--card); border: 1px solid var(--sep); border-radius: 24px;
+    padding: 32px 24px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; align-items: center; gap: 16px;
+  }
+  .preview-stage img {
+    max-width: 100%; max-height: 620px; width: auto; height: auto;
+    border-radius: 16px; box-shadow: 0 18px 46px rgba(0,0,0,0.16);
+    border: 1px solid var(--sep);
+  }
+  .preview-cap { color: var(--sub); font-size: 13.5px; text-align: center; max-width: 680px; }
+
+  /* Bento features */
+  .bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .bcard {
+    background: var(--card); border: 1px solid var(--sep); border-radius: var(--radius);
+    padding: 22px; box-shadow: var(--shadow);
+  }
+  .bcard .tag {
+    display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 9px;
+    border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-bottom: 10px;
+  }
+  .bcard h3 { font-size: 16.5px; margin-bottom: 6px; }
+  .bcard p { font-size: 13.5px; color: var(--sub); }
+
+  /* Comparison table */
+  .card-box {
+    background: var(--card); border: 1px solid var(--sep); border-radius: var(--radius);
+    padding: 24px; box-shadow: var(--shadow); overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--sep); }
+  th { font-size: 12.5px; color: var(--sub); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+
+  /* Downloads */
+  .dl-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 20px; }
+  .dl-card {
+    background: var(--card); border: 1px solid var(--sep); border-radius: var(--radius);
+    padding: 22px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
+  }
+  .dl-card.featured { border: 2px solid var(--accent); }
+  .dl-card h3 { font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .dl-card .meta { font-size: 12.5px; color: var(--sub); }
+  .dl-card .btn { margin-top: auto; padding: 10px 16px; font-size: 13.5px; }
+  .code-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--bg); border: 1px solid var(--sep); border-radius: 12px;
+    padding: 12px 14px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px;
+    overflow-x: auto;
+  }
+  .copy-btn {
+    border: 1px solid var(--sep); background: var(--card); color: var(--text);
+    border-radius: 8px; padding: 5px 10px; font-size: 12px; cursor: pointer; flex-shrink: 0;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* FAQ */
+  .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .faq-item { background: var(--card); border: 1px solid var(--sep); border-radius: 16px; padding: 18px 20px; }
+  .faq-item h4 { font-size: 14.5px; margin-bottom: 6px; }
+  .faq-item p { font-size: 13.5px; color: var(--sub); }
+
+  footer {
+    border-top: 1px solid var(--sep); padding: 32px 0 44px; text-align: center;
+    color: var(--sub); font-size: 13px;
+  }
+
+  @media (max-width: 920px) {
+    .sim-shell { grid-template-columns: 1fr; }
+    .bento, .dl-grid, .faq { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap nav-inner">
+    <a class="brand" href="#top">
+      <img src="icon.svg" alt="准星工具图标">
+      <span>准星工具</span>
+      <span class="ver-badge">v1.1.0</span>
+    </a>
+    <div class="nav-links">
+      <a href="#simulator">实机模拟</a>
+      <a href="#previews">真实界面</a>
+      <a href="#highlights">更新亮点</a>
+      <a href="#download">下载中心</a>
+      <a href="#faq">常见问题</a>
+      <a href="https://github.com/tony-wang1992/zhunxing-crosshair" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <button class="theme-btn" id="themeBtn" type="button">深色外观</button>
+  </div>
+</nav>
+
+<main id="top">
+  <section class="hero">
+    <div class="wrap">
+      <div class="eyebrow"><span class="eyebrow-dot"></span>v1.1.0 重大更新 · 纯 C17 原生 · 零注入</div>
+      <h1>准星更清晰，帧率看得见</h1>
+      <p class="hero-sub">
+        极简、轻量、中文界面的 Windows 十字准星叠加与 ETW 实时帧率工具。
+        单文件约 158 KB、免安装、无联网、无遥测、不触碰游戏进程内存。
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/tony-wang1992/zhunxing-crosshair/releases/latest/download/zhunxing.exe">
+          ⬇ 下载 zhunxing.exe
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/tony-wang1992/zhunxing-crosshair/releases/download/v1.1.0/zhunxing-v1.1.0.zip">
+          完整安装包 (.zip)
+        </a>
+        <a class="btn btn-secondary" href="https://github.com/tony-wang1992/zhunxing-crosshair/releases/tag/v1.1.0">
+          Release 说明
+        </a>
+      </div>
+      <p class="hero-meta">Windows 10 / 11（64 位）· MIT 开源协议 · 仅链接系统原生 DLL</p>
+      <div class="hero-shot">
+        <img src="preview-gameplay-sim.png" alt="准星工具 v1.1.0 模拟游戏叠加效果与实时帧率曲线 HUD">
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Live Simulator -->
+  <section id="simulator">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>交互式实机模拟预览</h2>
+        <p>直接在浏览器里体验 8 种准星造型、配色、开火扩散、开镜隐藏，以及可拖拽的实时帧率 Sparkline HUD。</p>
+      </div>
+      <div class="sim-shell">
+        <div class="sim-stage scene-night" id="simStage">
+          <canvas id="sceneBg"></canvas>
+          <svg class="sim-crosshair" id="simCross" width="220" height="220" viewBox="-110 -110 220 220"></svg>
+          <div class="sim-hud" id="simHud" title="拖动可自由调整 HUD 位置">
+            <div class="sim-hud-top">
+              <div class="sim-hud-left"><span class="sim-dot" id="hudDot"></span><span id="hudFps">144 FPS</span></div>
+              <div class="sim-hud-detail" id="hudDetail">6.9ms · 1% 112</div>
+            </div>
+            <canvas id="sparkCanvas" width="210" height="24"></canvas>
+          </div>
+          <div class="sim-hint">左键按住体验开火扩散 · 右键按住体验开镜隐藏 · 拖动右上角 FPS 胶囊自由定位</div>
+        </div>
+
+        <div class="sim-panel">
+          <div class="sim-group">
+            <div class="sim-label"><span>模拟场景背景</span></div>
+            <div class="grid-4" id="sceneBtns">
+              <button class="pill active" data-scene="night">暗夜靶场</button>
+              <button class="pill" data-scene="snow">雪地高亮</button>
+              <button class="pill" data-scene="dusk">黄昏巷战</button>
+              <button class="pill" data-scene="bright">浅色桌面</button>
+            </div>
+          </div>
+
+          <div class="sim-group">
+            <div class="sim-label"><span>准星样式（8 种矢量）</span></div>
+            <div class="grid-4" id="styleBtns"></div>
+          </div>
+
+          <div class="sim-group">
+            <div class="sim-label"><span>配色（Apple 系统色板）</span></div>
+            <div class="swatches" id="swatchBtns"></div>
+          </div>
+
+          <div class="sim-group">
+            <div class="sl-row"><span>大小</span><input type="range" id="slSize" min="8" max="60" value="28"><span class="sl-val" id="vSize">28</span></div>
+            <div class="sl-row"><span>线宽</span><input type="range" id="slThick" min="1" max="8" value="2"><span class="sl-val" id="vThick">2</span></div>
+            <div class="sl-row"><span>间隙</span><input type="range" id="slGap" min="0" max="24" value="6"><span class="sl-val" id="vGap">6</span></div>
+            <div class="sl-row"><span>透明度</span><input type="range" id="slOp" min="10" max="100" value="100"><span class="sl-val" id="vOp">100%</span></div>
+          </div>
+
+          <div class="sim-group">
+            <div class="sim-label"><span>准星与帧率 HUD 选项</span></div>
+            <div class="chk-grid">
+              <label class="chk"><input type="checkbox" id="chkDot" checked>中心点</label>
+              <label class="chk"><input type="checkbox" id="chkOut" checked>等比描边</label>
+              <label class="chk"><input type="checkbox" id="chkAds" checked>开镜隐藏</label>
+              <label class="chk"><input type="checkbox" id="chkBloom" checked>开火扩散</label>
+              <label class="chk"><input type="checkbox" id="chkFps" checked>实时帧率 HUD</label>
+              <label class="chk"><input type="checkbox" id="chkGraph" checked>帧时间曲线</label>
+              <label class="chk"><input type="checkbox" id="chkMs" checked>显示 ms</label>
+              <label class="chk"><input type="checkbox" id="chkLow1" checked>显示 1% Low</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Real C-rendered Screenshots -->
+  <section id="previews">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>真实程序渲染预览（2× 高分屏）</h2>
+        <p>以下截图均由 v1.1.0 C 源码真实绘图引擎直接离屏渲染输出，所见即所得。</p>
+      </div>
+      <div class="preview-tabs" id="previewTabs">
+        <button class="ptab active" data-img="preview-tab-crosshair-light.png" data-cap="准星页（浅色主题）：4×2 网格 8 种矢量样式、实时滑杆、8 色色板、开火扩散与自定义 PNG 导入。">准星 · 浅色</button>
+        <button class="ptab" data-img="preview-tab-crosshair-dark.png" data-cap="准星页（深色主题）：跟随 Windows 系统深色模式或手动切换，自动联动深色原生标题栏。">准星 · 深色</button>
+        <button class="ptab" data-img="preview-tab-fps.png" data-cap="帧率页：实时 FPS 大字看板、解锁自由拖拽位置、帧时间 ms / 1% Low / Sparkline 曲线开关及缩放透明度调节。">帧率 HUD</button>
+        <button class="ptab" data-img="preview-tab-presets.png" data-cap="预设页（深色主题）：4 套独立预设可绑定游戏进程名（如 cs2.exe），切窗自动切换且向后兼容 v1.0.0 配置。">预设与主题</button>
+        <button class="ptab" data-img="preview-tab-hotkeys.png" data-cap="热键页：全部 9 个全局快捷键支持点击录制、Delete 解绑、实时冲突检测及 1/5/10px 微调步长。">自定义热键</button>
+        <button class="ptab" data-img="preview-styles.png" data-cap="8 种纯代码矢量准星：十字、圆环、取景、四点、菱形、T 型、圆点、狙击（Mil-Dot 分划）。">8 种准星</button>
+      </div>
+      <div class="preview-stage">
+        <img id="previewImg" src="preview-tab-crosshair-light.png" alt="准星工具真实界面截图">
+        <p class="preview-cap" id="previewCap">准星页（浅色主题）：4×2 网格 8 种矢量样式、实时滑杆、8 色色板、开火扩散与自定义 PNG 导入。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- v1.1.0 Highlights -->
+  <section id="highlights">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>v1.1.0 更新亮点与缺陷修复</h2>
+        <p>在保持纯 C17 零第三方依赖前提下，一次性补齐路线图全部功能并修复多项底层细节。</p>
+      </div>
+      <div class="bento">
+        <div class="bcard">
+          <span class="tag">全新引擎</span>
+          <h3>原生 ETW 实时帧率 HUD</h3>
+          <p>监听 DXGI（含 MPO Event 55）与 D3D9 Present 事件，原理同 PresentMon。支持 FPS、ms、1% Low 与迷你帧时间曲线，无权限时不伪造数值，支持一键提权或 Performance Log Users 免提权使用。</p>
+        </div>
+        <div class="bcard">
+          <span class="tag">全新造型</span>
+          <h3>8 种矢量 + 自定义 PNG</h3>
+          <p>新增 T 型、纯圆点、狙击 Mil-Dot 分划；原生 GDI+ 解码透明 PNG / BMP / ICO 图案；可选左键开火平滑扩散回弹反馈。</p>
+        </div>
+        <div class="bcard">
+          <span class="tag">效率升级</span>
+          <h3>4 套预设与自动切换</h3>
+          <p>预设可绑定游戏进程名（仅读窗口元数据，不读内存）。配合事件驱动置顶守护（EVENT_SYSTEM_FOREGROUND），零后台轮询。</p>
+        </div>
+        <div class="bcard">
+          <span class="tag">界面焕新</span>
+          <h3>四标签 UI 与深色模式</h3>
+          <p>重排为「准星 / 帧率 / 预设 / 热键」420×648 紧凑布局，适配 1366×768 屏幕；支持跟随系统 / 浅色 / 深色与 Windows 深色标题栏。</p>
+        </div>
+        <div class="bcard">
+          <span class="tag">操控自由</span>
+          <h3>全热键录制与拖拽 HUD</h3>
+          <p>9 个全局热键均支持录制、解绑和冲突状态提示；方向键支持 1/5/10px 步长及双击 ×5 加速；FPS HUD 可解锁任意拖拽定位。</p>
+        </div>
+        <div class="bcard">
+          <span class="tag">底层修复</span>
+          <h3>裁切 / Alpha / 宽字符修复</h3>
+          <p>修复四点样式裁切、间隙反向穿心、描边失效、PARGB 预乘 Alpha、MSVCRT swprintf %s 宽字符乱码、托盘菜单收起及 explorer 重启恢复。</p>
+        </div>
+      </div>
+
+      <div class="card-box" style="margin-top:24px;">
+        <table>
+          <thead>
+            <tr><th>特性</th><th>v1.0.0</th><th>v1.1.0</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>准星样式</td><td>5 种矢量</td><td><strong>8 种矢量 + 自定义 PNG / BMP / ICO</strong></td></tr>
+            <tr><td>实时帧率</td><td>无</td><td><strong>ETW（DXGI/MPO + D3D9）· FPS / ms / 1% Low / 曲线</strong></td></tr>
+            <tr><td>设置界面</td><td>单页 400×702（仅浅色）</td><td><strong>4 标签 420×648 · 跟随系统 / 浅色 / 深色</strong></td></tr>
+            <tr><td>预设与绑定</td><td>单配置</td><td><strong>4 套可命名预设 + 进程名自动切换（兼容旧 ini）</strong></td></tr>
+            <tr><td>快捷键</td><td>固定组合</td><td><strong>9 项全可自定义录制 + 冲突检测 + 双击 ×5 微调</strong></td></tr>
+            <tr><td>编译严格度</td><td>2 条警告</td><td><strong>GCC -std=c17 -O2 -Wall -Wextra -Werror 零警告</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Download Center -->
+  <section id="download">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>下载中心 · v1.1.0</h2>
+        <p>所有发布资产均由 GitHub Actions 从公开源码自动编译生成，支持 SHA256 完整性校验。</p>
+      </div>
+      <div class="dl-grid">
+        <div class="dl-card featured">
+          <h3>zhunxing.exe <span class="ver-badge">推荐</span></h3>
+          <p class="meta">单文件本体 · 免安装 · 约 158 KB · Windows 10/11 x64</p>
+          <p style="font-size:13.5px;color:var(--sub);">下载后双击即用，配置保存在同目录 <code>zhun.ini</code>，可随文件夹拷走。</p>
+          <a class="btn btn-primary" href="https://github.com/tony-wang1992/zhunxing-crosshair/releases/latest/download/zhunxing.exe">直接下载 EXE</a>
+        </div>
+        <div class="dl-card">
+          <h3>zhunxing-v1.1.0.zip</h3>
+          <p class="meta">打包版 · 含程序与中文使用说明 README</p>
+          <p style="font-size:13.5px;color:var(--sub);">适合初次使用或离线备份保存完整说明文档。</p>
+          <a class="btn btn-secondary" href="https://github.com/tony-wang1992/zhunxing-crosshair/releases/download/v1.1.0/zhunxing-v1.1.0.zip">下载 ZIP 压缩包</a>
+        </div>
+        <div class="dl-card">
+          <h3>SHA256SUMS.txt</h3>
+          <p class="meta">官方校验文件 · 核对构建产物完整性</p>
+          <p style="font-size:13.5px;color:var(--sub);">使用下方 PowerShell 命令对比哈希值，确保未被篡改。</p>
+          <a class="btn btn-secondary" href="https://github.com/tony-wang1992/zhunxing-crosshair/releases/download/v1.1.0/SHA256SUMS.txt">查看校验值</a>
+        </div>
+      </div>
+
+      <div class="card-box">
+        <h3 style="font-size:15px;margin-bottom:10px;">校验下载文件（PowerShell）</h3>
+        <div class="code-bar">
+          <code id="shaCmd">Get-FileHash .\zhunxing.exe -Algorithm SHA256 | Select-Object Hash</code>
+          <button class="copy-btn" data-copy="shaCmd" type="button">复制</button>
+        </div>
+        <h3 style="font-size:15px;margin:18px 0 10px;">免管理员权限开启 ETW 实时帧率（可选，执行一次后注销重登）</h3>
+        <div class="code-bar">
+          <code id="pluCmd">net localgroup "Performance Log Users" "$env:USERNAME" /add</code>
+          <button class="copy-btn" data-copy="pluCmd" type="button">复制</button>
+        </div>
+        <p style="font-size:12.5px;color:var(--sub);margin-top:8px;">需要以管理员 PowerShell 运行一次；不想修改用户组的话，开启帧率时直接点击设置界面「以管理员重启测帧率」即可。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>常见问题与兼容性</h2>
+      </div>
+      <div class="faq">
+        <div class="faq-item">
+          <h4>Windows SmartScreen 提示“已保护你的电脑”？</h4>
+          <p>本程序为未做商业代码签名的个人开源软件，点击「更多信息 → 仍要运行」即可。也可自行用 Zig / MinGW 从源码编译。</p>
+        </div>
+        <div class="faq-item">
+          <h4>游戏里看不到准星？</h4>
+          <p>请将游戏显示模式设为「窗口」或「无边框全屏」。独占全屏会绕过桌面合成器盖住叠加窗口，这是所有外部叠加工具的共同限制。</p>
+        </div>
+        <div class="faq-item">
+          <h4>会触发反作弊封号吗？</h4>
+          <p>本工具不注入 DLL、不读游戏内存、不改游戏文件，原理与显示器物理准星和 ETW 诊断相同。但不同游戏规则各异，竞技游戏使用前请先核实官方规范。</p>
+        </div>
+        <div class="faq-item">
+          <h4>旧版 v1.0.0 升级会丢配置吗？</h4>
+          <p>不会。启动时若检测到旧版 <code>zhun.ini</code> 仅有 <code>[zhun]</code> 段，会自动迁移到预设 0（默认），无需重新调整。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>准星工具 v1.1.0 · MIT 许可证 © <a href="https://github.com/tony-wang1992/zhunxing-crosshair">tony-wang1992</a></p>
+    <p style="margin-top:6px;">静态导入仅含 ADVAPI32 / GDI32 / gdiplus / KERNEL32 / msvcrt / SHELL32 / USER32 · 零联网 · 零遥测</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  // Theme toggle
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('themeBtn');
+  function setTheme(dark) {
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    themeBtn.textContent = dark ? '浅色外观' : '深色外观';
+  }
+  const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  setTheme(prefersDark);
+  themeBtn.addEventListener('click', () => setTheme(root.getAttribute('data-theme') !== 'dark'));
+
+  // Copy buttons
+  document.querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const txt = document.getElementById(btn.dataset.copy).textContent;
+      navigator.clipboard?.writeText(txt).then(() => {
+        const old = btn.textContent;
+        btn.textContent = '已复制';
+        setTimeout(() => btn.textContent = old, 1400);
+      });
+    });
+  });
+
+  // Real screenshot tabs
+  const pImg = document.getElementById('previewImg');
+  const pCap = document.getElementById('previewCap');
+  document.querySelectorAll('#previewTabs .ptab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#previewTabs .ptab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      pImg.src = btn.dataset.img;
+      pCap.textContent = btn.dataset.cap;
+    });
+  });
+
+  // Simulator state
+  const STYLES = ['十字','圆环','取景','四点','菱形','T 型','圆点','狙击'];
+  const COLORS = ['#FFFFFF','#1D1D1F','#30D158','#64D2FF','#FFD60A','#FF453A','#FF9F0A','#BF5AF2'];
+  const state = {
+    style: 2, color: 2, size: 28, thick: 2, gap: 6, opacity: 100,
+    dot: true, outline: true, ads: true, bloom: true,
+    fps: true, graph: true, ms: true, low1: true,
+    bloomOffset: 0, firing: false, adsDown: false, scene: 'night'
+  };
+
+  // Build style buttons
+  const styleBtns = document.getElementById('styleBtns');
+  STYLES.forEach((name, idx) => {
+    const b = document.createElement('button');
+    b.className = 'pill' + (idx === state.style ? ' active' : '');
+    b.textContent = name;
+    b.onclick = () => {
+      state.style = idx;
+      [...styleBtns.children].forEach((c, i) => c.classList.toggle('active', i === idx));
+      drawCross();
+    };
+    styleBtns.appendChild(b);
+  });
+
+  // Build swatches
+  const swBtns = document.getElementById('swatchBtns');
+  COLORS.forEach((hex, idx) => {
+    const d = document.createElement('button');
+    d.className = 'sw' + (idx === state.color ? ' active' : '');
+    d.style.background = hex;
+    d.onclick = () => {
+      state.color = idx;
+      [...swBtns.children].forEach((c, i) => c.classList.toggle('active', i === idx));
+      drawCross();
+    };
+    swBtns.appendChild(d);
+  });
+
+  // Scene background canvas
+  const stage = document.getElementById('simStage');
+  const sceneCanvas = document.getElementById('sceneBg');
+  function drawScene() {
+    const r = stage.getBoundingClientRect();
+    sceneCanvas.width = Math.max(1, Math.floor(r.width));
+    sceneCanvas.height = Math.max(1, Math.floor(r.height));
+    const ctx = sceneCanvas.getContext('2d');
+    const W = sceneCanvas.width, H = sceneCanvas.height, hz = H * 0.5;
+    ctx.clearRect(0, 0, W, H);
+    const gridCol = (state.scene === 'snow' || state.scene === 'bright')
+      ? 'rgba(30,50,80,0.16)' : 'rgba(110,170,230,0.18)';
+    ctx.strokeStyle = gridCol; ctx.lineWidth = 1;
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath(); ctx.moveTo(W/2, hz); ctx.lineTo(W/2 + i * 110, H); ctx.stroke();
+    }
+    for (let k = 1; k <= 8; k++) {
+      const t = Math.pow(k/8, 2);
+      const y = hz + t * (H - hz);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    // Center target silhouette
+    ctx.fillStyle = (state.scene === 'snow' || state.scene === 'bright') ? 'rgba(60,76,96,0.28)' : 'rgba(40,56,78,0.52)';
+    ctx.strokeStyle = (state.scene === 'snow' || state.scene === 'bright') ? 'rgba(40,60,86,0.35)' : 'rgba(130,185,240,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.roundRect(W/2 - 30, hz - 56, 60, 114, 10); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W/2, hz - 28, 16, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+  }
+  document.querySelectorAll('#sceneBtns .pill').forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll('#sceneBtns .pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.scene = btn.dataset.scene;
+      stage.className = 'sim-stage scene-' + state.scene;
+      drawScene();
+    };
+  });
+  window.addEventListener('resize', drawScene);
+
+  // Sliders & checkboxes
+  function bindRange(id, valId, key, fmt) {
+    const el = document.getElementById(id), vl = document.getElementById(valId);
+    el.oninput = () => { state[key] = +el.value; vl.textContent = fmt ? fmt(state[key]) : state[key]; drawCross(); };
+  }
+  bindRange('slSize', 'vSize', 'size');
+  bindRange('slThick', 'vThick', 'thick');
+  bindRange('slGap', 'vGap', 'gap');
+  bindRange('slOp', 'vOp', 'opacity', v => v + '%');
+  [['chkDot','dot'],['chkOut','outline'],['chkAds','ads'],['chkBloom','bloom'],
+   ['chkFps','fps'],['chkGraph','graph'],['chkMs','ms'],['chkLow1','low1']].forEach(([id, k]) => {
+    document.getElementById(id).onchange = e => { state[k] = e.target.checked; drawCross(); updateHud(); };
+  });
+
+  // Crosshair SVG renderer matching C draw_crosshair logic
+  const crossSvg = document.getElementById('simCross');
+  function drawCross() {
+    crossSvg.style.opacity = (state.ads && state.adsDown) ? 0 : (state.opacity / 100);
+    const r = state.size, pw = state.thick, gap = state.gap + state.bloomOffset;
+    const col = COLORS[state.color], st = state.style;
+    let out = '';
+    for (let pass = 0; pass < 2; pass++) {
+      if (pass === 0 && !state.outline) continue;
+      const c = pass === 0 ? 'rgba(0,0,0,0.55)' : col;
+      const w = pass === 0 ? pw + 2 : pw;
+      const dp = pass === 0 ? 1.2 : 0;
+      const ln = (x1,y1,x2,y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+      if (st === 0 && gap < r) {
+        out += ln(-r,0,-gap,0)+ln(gap,0,r,0)+ln(0,-r,0,-gap)+ln(0,gap,0,r);
+      } else if (st === 1) {
+        const rr = r * 0.72, t0 = rr + gap * 0.6 + 2;
+        out += `<circle cx="0" cy="0" r="${rr}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+        if (t0 < r) out += ln(-r,0,-t0,0)+ln(t0,0,r,0)+ln(0,-r,0,-t0)+ln(0,t0,0,r);
+      } else if (st === 2) {
+        const a = r * 0.48;
+        out += ln(-r,-r+a,-r,-r)+ln(-r,-r,-r+a,-r)+ln(r-a,-r,r,-r)+ln(r,-r,r,-r+a)
+             + ln(r,r-a,r,r)+ln(r,r,r-a,r)+ln(-r+a,r,-r,r)+ln(-r,r,-r,r-a);
+      } else if (st === 3) {
+        const d = gap + r * 0.55, dr = pw * 1.15 + 1.2 + dp;
+        [[-d,0],[d,0],[0,-d],[0,d]].forEach(([x,y]) => { out += `<circle cx="${x}" cy="${y}" r="${dr}" fill="${c}"/>`; });
+      } else if (st === 4) {
+        out += `<polygon points="0,${-r} ${r},0 0,${r} ${-r},0" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
+      } else if (st === 5 && gap < r) {
+        out += ln(-r,0,-gap,0)+ln(gap,0,r,0)+ln(0,gap,0,r);
+      } else if (st === 6) {
+        out += `<circle cx="0" cy="0" r="${r*0.24 + pw*0.5 + dp}" fill="${c}"/>`;
+      } else if (st === 7) {
+        if (gap < r) out += ln(-r,0,-gap,0)+ln(gap,0,r,0)+ln(0,-r,0,-gap)+ln(0,gap,0,r);
+        const th = Math.max(2.2, r * 0.14);
+        [1,2].forEach(k => {
+          const d = gap + (r - gap) * (k / 3);
+          if (d > gap + 1 && d < r - 1) out += ln(-d,-th,-d,th)+ln(d,-th,d,th)+ln(-th,-d,th,-d)+ln(-th,d,th,d);
+        });
+      }
+      if (state.dot && st !== 6) {
+        out += `<circle cx="0" cy="0" r="${pw*0.85 + 0.8 + dp}" fill="${c}"/>`;
+      }
+    }
+    crossSvg.innerHTML = out;
+  }
+
+  // Interactive fire bloom & ADS on stage
+  stage.addEventListener('contextmenu', e => e.preventDefault());
+  stage.addEventListener('mousedown', e => {
+    if (e.target.closest('.sim-hud')) return;
+    if (e.button === 0) state.firing = true;
+    if (e.button === 2) { state.adsDown = true; drawCross(); }
+  });
+  window.addEventListener('mouseup', e => {
+    if (e.button === 0) state.firing = false;
+    if (e.button === 2) { state.adsDown = false; drawCross(); }
+  });
+  setInterval(() => {
+    const prev = state.bloomOffset;
+    if (state.bloom && state.firing) state.bloomOffset += (9 - state.bloomOffset) * 0.4;
+    else { state.bloomOffset *= 0.65; if (state.bloomOffset < 0.15) state.bloomOffset = 0; }
+    if (Math.abs(state.bloomOffset - prev) > 0.15 || (state.bloomOffset === 0 && prev > 0)) drawCross();
+  }, 30);
+
+  // Draggable FPS HUD
+  const hud = document.getElementById('simHud');
+  const spark = document.getElementById('sparkCanvas');
+  const hudFps = document.getElementById('hudFps');
+  const hudDetail = document.getElementById('hudDetail');
+  const hudDot = document.getElementById('hudDot');
+  let drag = null;
+  hud.addEventListener('pointerdown', e => {
+    const sr = stage.getBoundingClientRect(), hr = hud.getBoundingClientRect();
+    drag = { ox: e.clientX - hr.left, oy: e.clientY - hr.top, sw: sr.width, sh: sr.height, hw: hr.width, hh: hr.height };
+    hud.setPointerCapture(e.pointerId);
+  });
+  hud.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const sr = stage.getBoundingClientRect();
+    const x = Math.max(8, Math.min(drag.sw - drag.hw - 8, e.clientX - sr.left - drag.ox));
+    const y = Math.max(8, Math.min(drag.sh - drag.hh - 8, e.clientY - sr.top - drag.oy));
+    hud.style.left = x + 'px'; hud.style.top = y + 'px'; hud.style.right = 'auto';
+  });
+  hud.addEventListener('pointerup', () => drag = null);
+
+  const hist = Array.from({length: 40}, (_, i) => 6.9 + Math.sin(i * 0.5) * 0.7);
+  function updateHud() {
+    hud.style.display = state.fps ? 'block' : 'none';
+    spark.style.display = state.graph ? 'block' : 'none';
+    const spike = Math.random() < 0.1 ? 3.5 + Math.random() * 2.8 : (Math.random() - 0.5) * 1.1;
+    const ms = Math.max(4.5, 6.8 + spike);
+    hist.push(ms); if (hist.length > 40) hist.shift();
+    const fps = Math.round(1000 / (hist.slice(-10).reduce((a,b)=>a+b,0)/10));
+    const sorted = [...hist].sort((a,b)=>a-b);
+    const low1 = Math.round(1000 / sorted[Math.floor(sorted.length * 0.97)]);
+    hudFps.textContent = fps + ' FPS';
+    hudDot.style.background = fps >= 60 ? '#30d158' : (fps >= 30 ? '#ff9f0a' : '#ff453a');
+    const parts = [];
+    if (state.ms) parts.push((1000/fps).toFixed(1) + 'ms');
+    if (state.low1) parts.push('1% ' + low1);
+    hudDetail.textContent = parts.join(' · ');
+    hudDetail.style.display = parts.length ? 'block' : 'none';
+
+    if (state.graph) {
+      const ctx = spark.getContext('2d');
+      const W = spark.width, H = spark.height;
+      ctx.clearRect(0, 0, W, H);
+      const maxV = Math.max(16, ...hist);
+      ctx.strokeStyle = hudDot.style.background;
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      hist.forEach((v, i) => {
+        const px = (i / (hist.length - 1)) * W;
+        const py = H - 2 - (v / maxV) * (H - 5);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+  }
+  drawScene();
+  drawCross();
+  updateHud();
+  setInterval(updateHud, 420);
+})();
+</script>
+</body>
+</html>
